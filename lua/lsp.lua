@@ -102,27 +102,31 @@ vim.api.nvim_create_autocmd("LspAttach", {
         map("n", "<leader>ci", vim.lsp.buf.incoming_calls, "LSP incoming calls")
         map("n", "<leader>co", vim.lsp.buf.outgoing_calls, "LSP outgoing calls")
 
-        -- LSP 折叠能力优先于 Treesitter 折叠
-        if client:supports_method("textDocument/foldingRange") then
-            local win = vim.api.nvim_get_current_win()
-            if vim.api.nvim_win_get_buf(win) == ev.buf then
-                vim.wo[win].foldmethod = "expr"
-                vim.wo[win].foldexpr = "v:lua.vim.lsp.foldexpr()"
+        -- LSP 折叠能力优先于 Treesitter 折叠（同步更新所有显示该 buffer 的窗口）
+        if client:supports_method("textDocument/foldingRange", ev.buf) then
+            for _, win in ipairs(vim.fn.win_findbuf(ev.buf)) do
+                if vim.api.nvim_win_is_valid(win) then
+                    vim.wo[win].foldmethod = "expr"
+                    vim.wo[win].foldexpr = "v:lua.vim.lsp.foldexpr()"
+                end
             end
         end
 
-        if not client:supports_method("textDocument/documentHighlight") then
+        if not client:supports_method("textDocument/documentHighlight", ev.buf) then
             return
         end
 
+        -- 按 buffer 独立分组并清理，避免多 LSP 客户端重复挂载 autocmd
+        local buf_hl_group = vim.api.nvim_create_augroup("NativeLspDocHighlight_" .. ev.buf, { clear = true })
+
         vim.api.nvim_create_autocmd({ "CursorHold", "CursorHoldI" }, {
-            group = ref_group,
+            group = buf_hl_group,
             buffer = ev.buf,
             callback = vim.lsp.buf.document_highlight,
         })
 
         vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI" }, {
-            group = ref_group,
+            group = buf_hl_group,
             buffer = ev.buf,
             callback = vim.lsp.buf.clear_references,
         })

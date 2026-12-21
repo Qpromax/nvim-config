@@ -27,6 +27,13 @@ local function close_hover_win()
     hover_win = nil
 end
 
+local function dismiss_hover()
+    hover_req_id = hover_req_id + 1
+    hover_timer:stop()
+    close_hover_win()
+    last_hover_key = nil
+end
+
 local function is_normal_window(winid)
     if not winid or winid == 0 or not vim.api.nvim_win_is_valid(winid) then
         return false
@@ -129,16 +136,14 @@ local function trigger_mouse_hover()
 
     local pos = vim.fn.getmousepos()
     if not is_normal_window(pos.winid) then
-        close_hover_win()
-        last_hover_key = nil
+        dismiss_hover()
         return
     end
 
     local bufnr = vim.api.nvim_win_get_buf(pos.winid)
     local line_count = vim.api.nvim_buf_line_count(bufnr)
     if pos.line < 1 or pos.line > line_count or pos.column < 1 then
-        close_hover_win()
-        last_hover_key = nil
+        dismiss_hover()
         return
     end
 
@@ -146,15 +151,13 @@ local function trigger_mouse_hover()
     local col = pos.column - 1
     local line_text = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1] or ""
     if col >= #line_text then
-        close_hover_win()
-        last_hover_key = nil
+        dismiss_hover()
         return
     end
 
     local ch = line_text:sub(col + 1, col + 1)
     if ch == "" or ch:match("%s") then
-        close_hover_win()
-        last_hover_key = nil
+        dismiss_hover()
         return
     end
 
@@ -164,9 +167,10 @@ local function trigger_mouse_hover()
     end
     last_hover_key = key
 
-    -- 优先显示鼠标下方精确位置的错误/警告标注
+    -- 优先显示鼠标下方精确位置的错误/警告标注（同时使旧的异步 LSP 请求失效）
     local diags = diagnostics_at(bufnr, row, col)
     if #diags > 0 then
+        hover_req_id = hover_req_id + 1
         show_diagnostic_hover(diags)
         return
     end
@@ -174,6 +178,7 @@ local function trigger_mouse_hover()
     -- 否则请求 LSP textDocument/hover
     local clients = vim.lsp.get_clients({ bufnr = bufnr, method = "textDocument/hover" })
     if #clients == 0 then
+        hover_req_id = hover_req_id + 1
         close_hover_win()
         return
     end
@@ -252,11 +257,7 @@ local group = vim.api.nvim_create_augroup("CodeInteract", { clear = true })
 
 vim.api.nvim_create_autocmd({ "CursorMoved", "InsertEnter", "BufLeave", "WinScrolled", "CmdlineEnter" }, {
     group = group,
-    callback = function()
-        hover_timer:stop()
-        close_hover_win()
-        last_hover_key = nil
-    end,
+    callback = dismiss_hover,
 })
 
 -- 可选：光标停留自动触发 LSP Hover（默认关闭，<leader>th 切换）
@@ -284,8 +285,7 @@ vim.api.nvim_create_autocmd("CursorHold", {
 vim.keymap.set("n", "<leader>mh", function()
     mouse_hover_enabled = not mouse_hover_enabled
     if not mouse_hover_enabled then
-        hover_timer:stop()
-        close_hover_win()
+        dismiss_hover()
     end
     vim.notify("Mouse hover: " .. (mouse_hover_enabled and "ON" or "OFF"), vim.log.levels.INFO)
 end, { desc = "Toggle mouse hover info" })
