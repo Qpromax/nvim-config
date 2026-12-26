@@ -8,7 +8,7 @@ vim.opt.relativenumber = true
 vim.opt.signcolumn = "yes"
 vim.opt.termguicolors = true
 vim.opt.cursorline = true
-vim.opt.scrolloff = 5
+vim.opt.scrolloff = 10
 vim.opt.sidescrolloff = 8
 vim.opt.expandtab = true
 vim.opt.shiftwidth = 4
@@ -32,7 +32,6 @@ vim.opt.foldlevel = 99
 vim.opt.foldlevelstart = 99
 vim.opt.foldtext = ""
 
--- 透明背景与配色方案已统一移至 lua/highlights.lua（支持主题切换后自动保留）
 
 -- 复制时短暂高亮
 vim.api.nvim_create_autocmd("TextYankPost", {
@@ -42,10 +41,11 @@ vim.api.nvim_create_autocmd("TextYankPost", {
     end,
 })
 
+
 -- 快捷键
 vim.keymap.set("n", "<D-z>", "u")
-vim.keymap.set("i", "<D-z>", "<C-o>u", {
-    desc = "Undo in insert mode",
+vim.keymap.set("i", "<D-z>", "<Cmd>undo<CR>", { 
+    desc = "Undo in insert mode" 
 })
 vim.keymap.set("n", "<D-s>", "<Cmd>write<CR>", {
     desc = "Save file",
@@ -53,38 +53,62 @@ vim.keymap.set("n", "<D-s>", "<Cmd>write<CR>", {
 vim.keymap.set("i", "<D-s>", "<Cmd>write<CR>", {
     desc = "Save file and stay in insert mode",
 })
-vim.keymap.set("x", "<D-c>", '"+y', {
+vim.keymap.set("v", "<D-c>", '"+y', {
     desc = "Copy to system clipboard",
 })
-vim.keymap.set("x", "<D-x>", '"+d', {
+vim.keymap.set("v", "<D-x>", '"+d', {
     desc = "Cut to system clipboard",
 })
-vim.keymap.set({"n", "v", "i"}, "<D-a>", "<Esc>ggVG", {
-    desc = "Select all" 
-})
-vim.keymap.set("x", "<BS>", "d", {
+vim.keymap.set("v", "<BS>", "d", {
     desc = "Delete selection",
 })
+vim.keymap.set("i", "<D-a>", "<Esc>ggVG", { desc = "Select all" })
+vim.keymap.set({ "n", "v" }, "<D-a>", "ggVG", { desc = "Select all" })
+-- ========== 普通模式：Shift+方向键进入可视模式并选中 ==========
+vim.keymap.set('n', '<S-Left>',  'v<Left>',  { noremap = true, silent = true })
+vim.keymap.set('n', '<S-Right>', 'v<Right>', { noremap = true, silent = true })
+vim.keymap.set('n', '<S-Up>',    'v<Up>',    { noremap = true, silent = true })
+vim.keymap.set('n', '<S-Down>',  'v<Down>',  { noremap = true, silent = true })
+
+-- ========== 插入模式：Shift+方向键退出插入并开始选中 ==========
+vim.keymap.set('i', '<S-Left>',  '<Esc>v<Left>',  { noremap = true, silent = true })
+vim.keymap.set('i', '<S-Right>', '<Esc>v<Right>', { noremap = true, silent = true })
+vim.keymap.set('i', '<S-Up>',    '<Esc>v<Up>',    { noremap = true, silent = true })
+vim.keymap.set('i', '<S-Down>',  '<Esc>v<Down>',  { noremap = true, silent = true })
+
+-- ========== 可视模式：Shift+方向键继续扩展选区 ==========
+vim.keymap.set('v', '<S-Left>',  '<Left>',  { noremap = true, silent = true })
+vim.keymap.set('v', '<S-Right>', '<Right>', { noremap = true, silent = true })
+vim.keymap.set('v', '<S-Up>',    '<Up>',    { noremap = true, silent = true })
+vim.keymap.set('v', '<S-Down>',  '<Down>',  { noremap = true, silent = true })
+
+-- ========== 可视模式：松开 Shift 的方向键 → 取消选区并移动 ==========
+vim.keymap.set('v', '<Left>',  '<Esc><Left>',  { noremap = true, silent = true })
+vim.keymap.set('v', '<Right>', '<Esc><Right>', { noremap = true, silent = true })
+vim.keymap.set('v', '<Up>',    '<Esc><Up>',    { noremap = true, silent = true })
+vim.keymap.set('v', '<Down>',  '<Esc><Down>',  { noremap = true, silent = true })
+
 
 -- 插件管理
 vim.pack.add({
     {
         src = "https://github.com/neovim/nvim-lspconfig",
-        version = "master",
     },
     {
         src = "https://github.com/Saghen/blink.cmp",
-        version = "main",
     },
     {
         src = "https://github.com/nvim-treesitter/nvim-treesitter",
-        version = "main",
     },
     {
         src = "https://github.com/mason-org/mason.nvim",
-        version = "main",
+    },
+    {
+        src = "https://github.com/nvim-lua/plenary.nvim",
+        src = "https://github.com/lewis6991/gitsigns.nvim",
     },
 })
+
 
 -- LSP 与交互增强
 require("lsp")
@@ -103,6 +127,35 @@ vim.api.nvim_create_autocmd("FileType", {
         pcall(vim.treesitter.start, ev.buf)
     end,
 })
+
+-- git 追踪
+require('gitsigns').setup {
+  signs = {
+    add          = { text = '+' },
+    change       = { text = '┃' },
+    delete       = { text = '_' },
+    topdelete    = { text = '‾' },
+    changedelete = { text = '┃' },
+    untracked    = { text = '┆' },
+  },
+  signcolumn = true,
+
+  -- 显式关闭所有高性能不需要的模块
+  signs_staged_enable = false,
+  numhl = false,
+  linehl = false,
+  word_diff = false,
+  current_line_blame = false,
+
+  -- 性能相关选项
+  update_debounce = 100,
+  max_file_length = 40000,
+  diff_opts = {
+    algorithm = 'histogram',
+    internal = true,
+  },
+}
+
 -- 自动补全
 require("blink.cmp").setup({
     keymap = {
